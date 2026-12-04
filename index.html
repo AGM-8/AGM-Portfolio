@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>AGM — AlpaGanga Movies</title>
+  <meta name="description" content="AGM — AlpaGanga Movies. A creative showcase.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <!-- AGM uses Kanit 900 (Google Fonts), same as the About page heading -->
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;1,500&family=Manrope:wght@400;500;600&family=Cookie&family=Mrs+Saint+Delafield&family=Syncopate:wght@700&family=Kanit:wght@900&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/style.css">
+  <style>
+    /* Short opening: the horizontal line disappears as soon as the curtains start to open */
+    .curtain .ct, .curtain .cb { transition-delay: 0s !important; animation-delay: 0s !important; }
+    .curtain .seam { transition: opacity .15s ease !important; }
+    .curtain.go .seam { opacity: 0 !important; animation: none !important; }
+
+    /* Opening quote on a black screen (sits above the curtains until they open) */
+    .quote { position: fixed; inset: 0; z-index: 60; display: grid; place-items: center; padding: 24px; text-align: center; pointer-events: none; background: transparent; transition: opacity .9s ease; }
+    .quote.out { opacity: 0; }
+    .quote p { margin: 0; color: #fff; font: 300 clamp(22px, 3.6vw, 46px)/1.5 "Manrope", system-ui, sans-serif; letter-spacing: .01em; text-shadow: 0 0 10px rgba(255,255,255,.55), 0 0 26px rgba(170,195,255,.38), 0 0 54px rgba(120,150,235,.22); }
+    .quote .w { display: inline-block; opacity: 0; animation: qWord 1.2s ease forwards; }
+    @keyframes qWord { to { opacity: 1; } }
+    .quote.gone { display: none; }
+
+    /* "AGM" in the heavy weight used by the About page heading */
+    #sig-agm text { font-weight: 900; }
+    /* "Alpa Ganga Movies": gold glow first, then the same soft glow as "AGM" once it is traced in white */
+    .landing #sig-full { filter: drop-shadow(0 0 18px rgba(232,184,75,.38)); transition: filter 1.5s ease; }
+    .landing #sig-full.to-white { filter: drop-shadow(0 0 28px rgba(143,166,214,.35)); }
+  </style>
+</head>
+<body data-page="intro">
+
+  <!-- Cinema curtains (open horizontally from the middle) -->
+  <div class="quote" id="quote"><p id="quote-text"></p></div>
+  <div class="curtain" id="curtain" aria-hidden="true"><i class="ct"></i><i class="cb"></i><span class="seam"></span></div>
+
+  <!-- INTRO PAGE: only the title and the Enter button. The real site starts at home.html -->
+  <section class="landing" id="landing">
+    <!-- Closing Plasma background (settings live in js/main.js) -->
+    <canvas id="plasma" class="bg-plasma" aria-hidden="true"></canvas>
+    <div class="vignette"></div>
+
+    <div class="landing-inner">
+      <div class="signature-host sig-agm" id="sig-agm" aria-label="AGM"></div>
+      <div class="signature-host sig-full" id="sig-full" aria-label="Alpa Ganga Movies"></div>
+
+      <a class="btn enter" href="home.html">Enter showcase →</a>
+    </div>
+  </section>
+
+  <script src="js/plasma.js"></script>
+  <script src="js/signature.js"></script>
+  <script src="js/main.js"></script>
+  <script>
+    (function () {
+      var landing = document.getElementById("landing");
+      var agm = document.getElementById("sig-agm");
+      var full = document.getElementById("sig-full");
+      var vw = window.innerWidth;
+
+      /* ---- Settings you can tweak ---- */
+      var AGM_SIZE  = Math.max(130, Math.min(340, vw * 0.34, window.innerHeight * 0.47));   // big "AGM"
+      var FULL_SIZE = Math.max(40,  Math.min(88,  vw * 0.07));   // small full form
+      var AGM_FONT  = "'Kanit', sans-serif";
+      if (document.fonts && document.fonts.load) document.fonts.load("900 100px Kanit", "AGM").catch(function () {}); // fetch the heavy weight early
+      var FULL_FONT = "'Cookie', 'Mrs Saint Delafield', cursive";
+
+      /* ---- Opening quote: black screen, words fade in one by one (takes about 7.7 seconds), then the screen opens ---- */
+      var LINES = ["Art should comfort the disturbed,", "and disturb the comfortable."];
+      var WORD_START = 0.5, WORD_GAP = 0.45;      // seconds: first word, gap between words
+      var OPEN_AT = 7700;                         // ms: when the quote fades and the screen splits open
+      var qEl = document.getElementById("quote"), qText = document.getElementById("quote-text"), n = 0;
+      LINES.forEach(function (line, li) {
+        if (li) qText.appendChild(document.createElement("br"));
+        line.split(" ").forEach(function (word, wi, arr) {
+          var s = document.createElement("span"); s.className = "w"; s.textContent = word;
+          s.style.animationDelay = (WORD_START + n * WORD_GAP).toFixed(2) + "s"; n++;
+          qText.appendChild(s); if (wi < arr.length - 1) qText.appendChild(document.createTextNode(" "));
+        });
+      });
+      var cur = document.getElementById('curtain');
+      setTimeout(function () { qEl.classList.add("out"); }, OPEN_AT - 900);
+      setTimeout(function () { cur.classList.add('go'); qEl.classList.add("gone"); }, OPEN_AT);
+      setTimeout(function(){ cur.classList.add('done'); }, OPEN_AT + 2200);
+      var T0 = OPEN_AT + 1400; // curtains are mostly open by now
+
+      /* ---- Full form: written in gold with a slanted shine, then traced again in white, letter by letter ---- */
+      var SHINE_SECONDS = 3.5;                    // time for one sweep (smaller = faster)
+      var GOLD_HOLD = 0.8;                        // seconds the gold stays before the white tracing starts
+      var WHITE = "#e8eeff";                      // same white as "AGM"
+      var GOLD = [                                // [position, colour] along the slant
+        [0, "#a8741a"], [0.22, "#d9a937"], [0.38, "#f3d675"], [0.47, "#fff3c4"], [0.5, "#ffffff"],
+        [0.53, "#fff3c4"], [0.62, "#f3d675"], [0.78, "#d9a937"], [1, "#a8741a"]
+      ];
+      full.addEventListener("signature:done", function () {
+        var NS = "http://www.w3.org/2000/svg";
+        var svg = full.querySelector("svg"), text = svg.querySelector("text"), box = text.getBBox();
+        var dx = box.width * 0.75, dy = box.width * 0.45;   // direction of the sweep: top-left to bottom-right
+        function el(name, attrs) {
+          var node = document.createElementNS(NS, name);
+          Object.keys(attrs).forEach(function (k) { node.setAttribute(k, attrs[k]); });
+          return node;
+        }
+        var grad = el("linearGradient", { id: "full-gold", gradientUnits: "userSpaceOnUse", spreadMethod: "repeat",
+          x1: box.x, y1: box.y, x2: box.x + dx, y2: box.y + dy });
+        GOLD.forEach(function (g) { grad.appendChild(el("stop", { offset: g[0], "stop-color": g[1] })); });
+        if (!matchMedia("(prefers-reduced-motion: reduce)").matches) {
+          grad.appendChild(el("animateTransform", { attributeName: "gradientTransform", type: "translate",
+            from: "0 0", to: dx + " " + dy, dur: SHINE_SECONDS + "s", repeatCount: "indefinite" }));
+        }
+        var defs = el("defs", {}); defs.appendChild(grad); svg.insertBefore(defs, text);
+
+        // swap the plain fill for the gold one, keeping the handwriting timing (and remember it for the white pass)
+        var passes = [];                      // per letter: the pen-stroke and fill animations
+        Array.prototype.forEach.call(text.querySelectorAll("tspan"), function (t, i) {
+          (t.getAnimations ? t.getAnimations() : []).forEach(function (a) {
+            var isFill = a.effect.getKeyframes().some(function (k) { return "fill" in k; });
+            var timing = a.effect.getTiming();
+            passes[i] = passes[i] || {};
+            passes[i][isFill ? "fill" : "stroke"] = { duration: timing.duration, delay: timing.delay, easing: timing.easing, fill: "forwards" };
+            if (!isFill) return;
+            a.cancel();
+            t.style.fillOpacity = 0;
+            t.animate([{ fillOpacity: 0 }, { fillOpacity: 1 }],
+              { duration: timing.duration, delay: timing.delay, easing: "ease-out", fill: "forwards" });
+          });
+          t.style.fill = "url(#full-gold)";
+          t.style.stroke = "url(#full-gold)";
+        });
+
+        // once the gold writing is over, trace the same letters again in white, on top of the gold
+        function traceWhite() {
+          var white = text.cloneNode(true), longest = 0;
+          var letters = white.querySelectorAll("tspan");
+          Array.prototype.forEach.call(letters, function (t, i) {
+            var p = passes[i];
+            t.style.fill = t.style.stroke = WHITE;
+            if (!p || !p.stroke || !p.fill) return;     // spaces, or reduced motion: nothing to trace
+            var dash = parseFloat(t.style.strokeDasharray);
+            t.style.fillOpacity = 0;
+            t.style.strokeDashoffset = dash;
+            svg.contains(white) || svg.appendChild(white);
+            t.animate([{ strokeDashoffset: dash }, { strokeDashoffset: 0 }], p.stroke);
+            t.animate([{ fillOpacity: 0 }, { fillOpacity: 1 }], { duration: p.fill.duration, delay: p.fill.delay, easing: "ease-out", fill: "forwards" });
+            longest = Math.max(longest, p.stroke.delay + p.stroke.duration, p.fill.delay + p.fill.duration);
+          });
+          svg.contains(white) || svg.appendChild(white);
+          full.classList.add("to-white");
+          setTimeout(function () { text.style.visibility = "hidden"; }, longest + 100); // no gold edges left behind
+        }
+        full.addEventListener("signature:complete", function () { setTimeout(traceWhite, GOLD_HOLD * 1000); }, { once: true });
+      });
+
+      // 1) AGM writes itself
+      setTimeout(function(){ AGMSignature.init(agm, {
+        text: "AGM", fontSize: AGM_SIZE, duration: 2, fontFamily: AGM_FONT,
+        letterSpacing: AGM_SIZE * 0.01, strokeWidth: 2, delay: 0.3
+      }); }, T0);
+
+      // 2) the full form follows as AGM finishes
+      setTimeout(function () {
+        AGMSignature.init(full, {
+          text: "Alpa Ganga Movies", fontSize: FULL_SIZE, duration: 2.2, delay: 0.1, fontFamily: FULL_FONT, wordSpacing: FULL_SIZE * 0.22
+        });
+      }, T0 + 2300);
+
+      // 3) the Enter button appears once everything is written
+      full.addEventListener("signature:complete", function () { landing.classList.add("ready"); });
+      setTimeout(function () { landing.classList.add("ready"); }, OPEN_AT + 11000); // safety net
+    })();
+  </script>
+  <script src="js/drive-config.js"></script>
+  <script src="js/drive.js"></script>
+  <script src="js/music.js"></script>
+</body>
+</html>
